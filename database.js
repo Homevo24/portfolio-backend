@@ -1,118 +1,80 @@
 /**
- * database.js — Initialisation et connexion SQLite
+ * database.js — Base JSON avec fs natif Node.js
+ * Aucune dépendance externe — fonctionne partout
  */
 
-const Database = require('better-sqlite3');
+const fs   = require('fs');
 const path = require('path');
 
-const db = new Database(path.join(__dirname, 'data', 'portfolio.db'));
+const DATA_DIR  = path.join(__dirname, 'data');
+const DATA_FILE = path.join(DATA_DIR, 'portfolio.json');
 
-// Active le WAL mode pour de meilleures performances
-db.pragma('journal_mode = WAL');
+// Crée le dossier data si nécessaire
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
-// ─── Création des tables ─────────────────────────────────────────────────────
-db.exec(`
-  -- Table profil (données de base)
-  CREATE TABLE IF NOT EXISTS profile (
-    id          INTEGER PRIMARY KEY,
-    name        TEXT    NOT NULL DEFAULT 'Gnahoui Leger',
-    title       TEXT    NOT NULL DEFAULT 'Développeur Web',
-    bio         TEXT,
-    email       TEXT,
-    phone       TEXT,
-    location    TEXT,
-    avatar_url  TEXT,
-    github_url  TEXT,
-    linkedin_url TEXT,
-    twitter_url  TEXT,
-    facebook_url TEXT,
-    updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
+// Données par défaut (seed)
+const DEFAULT_DATA = {
+  profile: {
+    id: 1,
+    name: 'Gnahoui Leger',
+    title: 'Développeur Web',
+    bio: 'Développeur web junior passionné avec une forte sensibilité design.',
+    email: 'gnahouileger32@gmail.com',
+    phone: '+229 90 15 85 16',
+    location: 'Calavi, Bénin',
+    avatar_url: 'Avatar.jpg',
+    github_url: 'https://github.com/Homevo24',
+    linkedin_url: 'https://www.linkedin.com/in/leger-gnahoui-b38a63280',
+    twitter_url: 'https://x.com/l_gnahoui',
+    facebook_url: 'https://www.facebook.com/share/19GqLEiaJ3/',
+    updated_at: new Date().toISOString()
+  },
+  projects: [
+    { id: 1, title: 'Portfolio Personnel', description: 'Site web moderne pour présenter mon parcours.', image_url: 'https://i.pinimg.com/1200x/a7/c7/af/a7c7af57c90883f4039459bac31a9ea7.jpg', project_url: 'https://homevo24.github.io/Portfolio-GL/', tech_stack: ['HTML','CSS','JavaScript'], visible: true, created_at: new Date().toISOString() },
+    { id: 2, title: 'Site WordPress – Mécanique Auto', description: 'Site vitrine avec prise de rendez-vous en ligne.', image_url: 'https://i.pinimg.com/1200x/9a/5b/71/9a5b7197916fd9a951ac7b3ec2166cbd.jpg', project_url: 'https://gael.monart.digital/', tech_stack: ['WordPress','PHP','SEO'], visible: true, created_at: new Date().toISOString() }
+  ],
+  skills: [
+    { id: 1, name: 'HTML/CSS',     category: 'software',  percentage: 90 },
+    { id: 2, name: 'JavaScript',   category: 'software',  percentage: 75 },
+    { id: 3, name: 'React',        category: 'software',  percentage: 60 },
+    { id: 4, name: 'Vue.js',       category: 'software',  percentage: 50 },
+    { id: 5, name: 'WordPress',    category: 'software',  percentage: 80 },
+    { id: 6, name: 'Git & GitHub', category: 'software',  percentage: 70 },
+    { id: 7, name: 'Français',     category: 'language',  percentage: 100 },
+    { id: 8, name: 'Anglais',      category: 'language',  percentage: 45 }
+  ],
+  education: [
+    { id: 1, degree: 'Développement Web',    school: 'EIG Bénin',    year_start: '2024', year_end: 'En cours', description: '' },
+    { id: 2, degree: 'Baccalauréat série D', school: 'CS St FABIEN', year_start: '2021', year_end: '2022',     description: '' }
+  ],
+  users: [],
+  _nextId: { projects: 3, skills: 9, education: 3 }
+};
 
-  -- Table projets
-  CREATE TABLE IF NOT EXISTS projects (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    title       TEXT    NOT NULL,
-    description TEXT,
-    image_url   TEXT,
-    project_url TEXT,
-    tech_stack  TEXT,   -- JSON array ex: '["HTML","CSS","JS"]'
-    visible     INTEGER DEFAULT 1,
-    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
-
-  -- Table compétences (skills)
-  CREATE TABLE IF NOT EXISTS skills (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    name        TEXT    NOT NULL,
-    category    TEXT    NOT NULL DEFAULT 'software', -- 'software' | 'language' | 'personal'
-    percentage  INTEGER DEFAULT 0,  -- 0-100
-    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
-
-  -- Table formations / éducation
-  CREATE TABLE IF NOT EXISTS education (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    degree      TEXT    NOT NULL,
-    school      TEXT    NOT NULL,
-    year_start  TEXT,
-    year_end    TEXT,
-    description TEXT,
-    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
-
-  -- Table utilisateur dashboard (admin)
-  CREATE TABLE IF NOT EXISTS users (
-    id          INTEGER PRIMARY KEY,
-    username    TEXT    NOT NULL UNIQUE,
-    password_hash TEXT  NOT NULL,
-    created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
-  );
-`);
-
-// ─── Données initiales (seed) ────────────────────────────────────────────────
-const profileExists = db.prepare('SELECT id FROM profile LIMIT 1').get();
-if (!profileExists) {
-  db.prepare(`
-    INSERT INTO profile (name, title, bio, email, phone, location, github_url, linkedin_url, twitter_url, facebook_url)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    'Gnahoui Leger',
-    'Développeur Web',
-    'Développeur web junior passionné avec une forte sensibilité design.',
-    'gnahouileger32@gmail.com',
-    '+229 90 15 85 16',
-    'Calavi, Bénin',
-    'https://github.com/Homevo24',
-    'https://www.linkedin.com/in/léger-gnahoui-b38a63280',
-    'https://x.com/l_gnahoui',
-    'https://www.facebook.com/share/19GqLEiaJ3/'
-  );
-
-  // Projets initiaux
-  const insertProject = db.prepare(`
-    INSERT INTO projects (title, description, image_url, project_url, tech_stack)
-    VALUES (?, ?, ?, ?, ?)
-  `);
-  insertProject.run('Portfolio Personnel', 'Site web moderne pour présenter mon parcours.', 'https://i.pinimg.com/1200x/a7/c7/af/a7c7af57c90883f4039459bac31a9ea7.jpg', 'https://homevo24.github.io/Portfolio-GL/', '["HTML","CSS","JavaScript"]');
-  insertProject.run('Site WordPress – Mécanique Auto', 'Site vitrine avec prise de rendez-vous en ligne.', 'https://i.pinimg.com/1200x/9a/5b/71/9a5b7197916fd9a951ac7b3ec2166cbd.jpg', 'https://gael.monart.digital/', '["WordPress","PHP","SEO"]');
-
-  // Skills initiaux
-  const insertSkill = db.prepare(`INSERT INTO skills (name, category, percentage) VALUES (?, ?, ?)`);
-  insertSkill.run('HTML/CSS', 'software', 90);
-  insertSkill.run('JavaScript', 'software', 75);
-  insertSkill.run('React', 'software', 60);
-  insertSkill.run('Vue.js', 'software', 50);
-  insertSkill.run('WordPress', 'software', 80);
-  insertSkill.run('Git & GitHub', 'software', 70);
-  insertSkill.run('Français', 'language', 100);
-  insertSkill.run('Anglais', 'language', 45);
-
-  // Education
-  db.prepare(`INSERT INTO education (degree, school, year_start, year_end) VALUES (?, ?, ?, ?)`).run('Développement Web', 'EIG Bénin', '2024', 'En cours');
-  db.prepare(`INSERT INTO education (degree, school, year_start, year_end) VALUES (?, ?, ?, ?)`).run('Baccalauréat série D', 'CS St FABIEN', '2021', '2022');
-
-  console.log('✅ Base de données initialisée avec les données de départ.');
+// Initialise le fichier JSON si inexistant
+if (!fs.existsSync(DATA_FILE)) {
+  fs.writeFileSync(DATA_FILE, JSON.stringify(DEFAULT_DATA, null, 2));
+  console.log('✅ Base de données initialisée.');
 }
+
+// ─── API simple ───────────────────────────────────────────────────────────────
+const db = {
+  read() {
+    this.data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf-8'));
+  },
+  write() {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(this.data, null, 2));
+  },
+  nextId(collection) {
+    this.read();
+    const id = this.data._nextId[collection] || 1;
+    this.data._nextId[collection] = id + 1;
+    this.write();
+    return id;
+  }
+};
+
+// Charge les données au démarrage
+db.read();
 
 module.exports = db;
